@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold rounded white medical cross inside 66dp safe zone (21..87) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,27 C46,24.79 47.79,23 50,23 L58,23 C60.21,23 62,24.79 62,27 L62,46 L81,46 C83.21,46 85,47.79 85,50 L85,58 C85,60.21 83.21,62 81,62 L62,62 L62,81 C62,83.21 60.21,85 58,85 L50,85 C47.79,85 46,83.21 46,81 L46,62 L27,62 C24.79,62 23,60.21 23,58 L23,50 C23,47.79 24.79,46 27,46 L46,46 Z" />
+    <!-- Subtle teal-blue pulse cutout running through center -->
+    <path
+        android:strokeColor="#0D5FA8"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M29,54 L41,54 L46,43 L52,65 L58,47 L63,54 L79,54" />
+    <!-- Accent mint vitality dot -->
+    <path
+        android:fillColor="#17B890"
+        android:pathData="M71,34m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>

@@ -1,0 +1,604 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        (('email' in request.auth.token) && ('email_verified' in request.auth.token) &&
+          request.auth.token.email == 'msaifansari13@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isTenantAdmin(tenantId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+        get(/databases/$(database)/documents/tenants/$(tenantId)).data.adminUid == request.auth.uid;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             data.activeWorkspace in ['patient', 'doctor', 'clinic', 'admin'] &&
+             (!('managedTenantId' in data) || (data.managedTenantId is string && data.managedTenantId.size() <= 128)) &&
+             (!('linkedDoctorId' in data) || (data.linkedDoctorId is string && data.linkedDoctorId.size() <= 128)) &&
+             data.emailNotifications is bool &&
+             data.smsNotifications is bool &&
+             data.whatsappNotifications is bool &&
+             data.privacyConsentAccepted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDiseaseCategory(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.iconKey is string && data.iconKey.size() <= 40 &&
+             data.specialtySlug is string && data.specialtySlug.size() <= 80 &&
+             data.active is bool &&
+             data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 1000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSpecialization(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTenant(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 &&
+             data.tenantType in ['clinic', 'hospital'] &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.state is string && data.state.size() <= 80 &&
+             data.contactPhone is string && data.contactPhone.size() <= 30 &&
+             data.contactEmail is string && data.contactEmail.size() <= 160 &&
+             data.timezone is string && data.timezone.size() <= 60 &&
+             data.operatingHours is string && data.operatingHours.size() <= 120 &&
+             data.status in ['active', 'suspended'] &&
+             data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+             data.planId is string && data.planId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isBoundedStringList(data.memberUids, 20) &&
+             data.demoRecord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBranch(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.address is string && data.address.size() <= 240 &&
+             data.city is string && data.city.size() <= 80 &&
+             data.state is string && data.state.size() <= 80 &&
+             data.postalCode is string && data.postalCode.size() <= 20 &&
+             data.timezone is string && data.timezone.size() <= 60 &&
+             data.contactPhone is string && data.contactPhone.size() <= 30 &&
+             data.status in ['active', 'inactive'] &&
+             data.demoRecord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDepartment(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             data.description is string && data.description.size() <= 260 &&
+             data.status in ['active', 'inactive'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDoctor(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.doctorUserId is string && data.doctorUserId.size() <= 128 &&
+             isBoundedStringList(data.branchIds, 10) &&
+             data.departmentName is string && data.departmentName.size() <= 100 &&
+             data.publicName is string && data.publicName.size() >= 2 && data.publicName.size() <= 120 &&
+             data.qualification is string && data.qualification.size() <= 160 &&
+             data.specializationSlug is string && data.specializationSlug.size() <= 80 &&
+             data.specializationName is string && data.specializationName.size() <= 100 &&
+             data.bio is string && data.bio.size() <= 600 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 70 &&
+             isBoundedStringList(data.languages, 10) &&
+             data.city is string && data.city.size() <= 80 &&
+             data.clinicName is string && data.clinicName.size() <= 120 &&
+             data.feeMinor is int && data.feeMinor >= 0 && data.feeMinor <= 100000000 &&
+             data.currency is string && data.currency.size() == 3 &&
+             data.verificationStatus in ['pending', 'verified', 'rejected'] &&
+             data.activeStatus in ['active', 'inactive'] &&
+             data.avatarKey in ['female', 'male'] &&
+             data.workStartHour is int && data.workStartHour >= 0 && data.workStartHour <= 23 &&
+             data.workEndHour is int && data.workEndHour > data.workStartHour && data.workEndHour <= 24 &&
+             data.slotDurationMinutes is int && data.slotDurationMinutes >= 15 && data.slotDurationMinutes <= 60 &&
+             data.bufferMinutes is int && data.bufferMinutes >= 0 && data.bufferMinutes <= 30 &&
+             data.demoRecord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSubscriptionPlan(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.code in ['starter', 'professional', 'enterprise'] &&
+             data.priceMonthlyMinor is int && data.priceMonthlyMinor >= 0 && data.priceMonthlyMinor <= 100000000 &&
+             data.priceAnnualMinor is int && data.priceAnnualMinor >= 0 && data.priceAnnualMinor <= 1000000000 &&
+             data.currency is string && data.currency.size() == 3 &&
+             data.doctorLimit is int && data.doctorLimit >= 1 && data.doctorLimit <= 10000 &&
+             data.branchLimit is int && data.branchLimit >= 1 && data.branchLimit <= 1000 &&
+             isBoundedStringList(data.features, 15) &&
+             data.active is bool &&
+             data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTenantSubscription(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.planId is string && data.planId.size() <= 128 &&
+             data.planName is string && data.planName.size() <= 80 &&
+             data.billingInterval in ['monthly', 'annual'] &&
+             data.amountMinor is int && data.amountMinor >= 0 && data.amountMinor <= 1000000000 &&
+             data.currency is string && data.currency.size() == 3 &&
+             data.status in ['trial', 'active', 'past_due', 'pending_checkout', 'cancelled', 'expired', 'suspended'] &&
+             data.provider is string && data.provider.size() <= 60 &&
+             data.renewalDateIso is string && data.renewalDateIso.size() <= 40 &&
+             data.cancelAtPeriodEnd is bool &&
+             data.demoRecord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSlotLock(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.tenantAdminUid is string && data.tenantAdminUid.size() <= 128 &&
+             data.doctorId is string && data.doctorId.size() <= 128 &&
+             data.doctorUserId is string && data.doctorUserId.size() <= 128 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.dateIso is string && data.dateIso.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() >= 4 && data.timeSlot.size() <= 10 &&
+             data.status in ['held', 'booked', 'released', 'blocked', 'expired'] &&
+             data.holderUserId is string && data.holderUserId.size() <= 128 &&
+             data.appointmentId is string && data.appointmentId.size() <= 128 &&
+             data.idempotencyKey is string && data.idempotencyKey.size() <= 128 &&
+             (!('holdExpiresAt' in data) || data.holdExpiresAt is timestamp) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppointment(data) {
+      return data.bookingReference is string && data.bookingReference.size() >= 4 && data.bookingReference.size() <= 40 &&
+             data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.branchId is string && data.branchId.size() <= 128 &&
+             data.branchName is string && data.branchName.size() <= 120 &&
+             data.clinicName is string && data.clinicName.size() <= 120 &&
+             data.doctorId is string && data.doctorId.size() <= 128 &&
+             data.doctorName is string && data.doctorName.size() <= 120 &&
+             data.doctorSpecialization is string && data.doctorSpecialization.size() <= 100 &&
+             data.doctorUserId is string && data.doctorUserId.size() <= 128 &&
+             data.patientUserId is string && data.patientUserId.size() >= 1 && data.patientUserId.size() <= 128 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 120 &&
+             data.patientPhone is string && data.patientPhone.size() <= 30 &&
+             isBoundedStringList(data.tenantMemberUids, 20) &&
+             data.slotKey is string && data.slotKey.size() >= 4 && data.slotKey.size() <= 128 &&
+             data.dateIso is string && data.dateIso.size() == 10 &&
+             data.timeSlot is string && data.timeSlot.size() <= 10 &&
+             data.timezone is string && data.timezone.size() <= 60 &&
+             data.status in ['confirmed', 'arrived', 'in_consultation', 'completed', 'cancelled', 'no_show'] &&
+             data.feeMinor is int && data.feeMinor >= 0 && data.feeMinor <= 100000000 &&
+             data.currency is string && data.currency.size() == 3 &&
+             data.source in ['app', 'walk_in'] &&
+             data.visitReason is string && data.visitReason.size() <= 300 &&
+             data.cancellationReason is string && data.cancellationReason.size() <= 300 &&
+             isBoundedStringList(data.statusHistory, 20) &&
+             data.idempotencyKey is string && data.idempotencyKey.size() <= 128 &&
+             data.demoRecord is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrescription(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.appointmentId is string && data.appointmentId.size() <= 128 &&
+             data.bookingReference is string && data.bookingReference.size() <= 40 &&
+             data.doctorId is string && data.doctorId.size() <= 128 &&
+             data.doctorName is string && data.doctorName.size() <= 120 &&
+             data.doctorUserId is string && data.doctorUserId.size() <= 128 &&
+             data.patientUserId is string && data.patientUserId.size() >= 1 && data.patientUserId.size() <= 128 &&
+             data.patientName is string && data.patientName.size() <= 120 &&
+             isBoundedStringList(data.tenantMemberUids, 20) &&
+             data.diagnosisNote is string && data.diagnosisNote.size() <= 500 &&
+             isBoundedStringList(data.medications, 20) &&
+             data.adviceNote is string && data.adviceNote.size() <= 600 &&
+             data.documentRefName is string && data.documentRefName.size() <= 160 &&
+             data.sharedWithPatient is bool &&
+             data.version is int && data.version >= 1 && data.version <= 50 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() <= 400 &&
+             data.channel in ['in_app', 'email', 'sms', 'whatsapp'] &&
+             data.eventType is string && data.eventType.size() <= 60 &&
+             data.readStatus is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUserId is string && data.actorUserId.size() >= 1 && data.actorUserId.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() <= 200 &&
+             data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 60 &&
+             data.resourceId is string && data.resourceId.size() <= 128 &&
+             data.summary is string && data.summary.size() <= 400 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTenantMember(data) {
+      return data.tenantId is string && data.tenantId.size() <= 128 &&
+             data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.memberEmail is string && data.memberEmail.size() <= 160 &&
+             data.memberRole in ['admin', 'doctor', 'receptionist'] &&
+             isBoundedStringList(data.permissions, 12) &&
+             data.status in ['active', 'invited', 'revoked'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid) || isSuperAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'activeWorkspace', 'emailNotifications', 'smsNotifications', 'whatsappNotifications', 'privacyConsentAccepted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'phone', 'activeWorkspace', 'managedTenantId', 'linkedDoctorId', 'emailNotifications', 'smsNotifications', 'whatsappNotifications', 'privacyConsentAccepted', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin()) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'activeWorkspace', 'managedTenantId', 'linkedDoctorId', 'emailNotifications', 'smsNotifications', 'whatsappNotifications', 'privacyConsentAccepted', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /disease_categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn();
+      allow create: if isSuperAdmin() && isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'slug', 'description', 'iconKey', 'specialtySlug', 'active', 'displayOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'slug', 'description', 'iconKey', 'specialtySlug', 'active', 'displayOrder', 'createdAt', 'updatedAt']) &&
+                       isValidDiseaseCategory(incoming());
+      allow update: if isSuperAdmin() && isValidId(categoryId) &&
+                       isValidDiseaseCategory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'iconKey', 'specialtySlug', 'active', 'displayOrder', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(categoryId);
+    }
+
+    match /specializations/{specId} {
+      allow get: if isSignedIn() && isValidId(specId);
+      allow list: if isSignedIn();
+      allow create: if isSuperAdmin() && isValidId(specId) &&
+                       incoming().keys().hasAll(['name', 'slug', 'description', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'slug', 'description', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidSpecialization(incoming());
+      allow update: if isSuperAdmin() && isValidId(specId) &&
+                       isValidSpecialization(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSuperAdmin() && isValidId(specId);
+    }
+
+    match /tenants/{tenantId} {
+      allow get: if isSignedIn() && isValidId(tenantId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(tenantId) &&
+                       incoming().keys().hasAll(['name', 'slug', 'tenantType', 'city', 'state', 'contactPhone', 'contactEmail', 'timezone', 'operatingHours', 'status', 'verificationStatus', 'planId', 'adminUid', 'memberUids', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'slug', 'tenantType', 'city', 'state', 'contactPhone', 'contactEmail', 'timezone', 'operatingHours', 'status', 'verificationStatus', 'planId', 'adminUid', 'memberUids', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       isValidTenant(incoming()) &&
+                       (isSuperAdmin() || (incoming().adminUid == request.auth.uid && incoming().verificationStatus == 'pending' && incoming().status == 'active'));
+      allow update: if isSignedIn() && isValidId(tenantId) && isValidTenant(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+                         isSuperAdmin() ||
+                         (existing().adminUid == request.auth.uid &&
+                          incoming().adminUid == existing().adminUid &&
+                          incoming().verificationStatus == existing().verificationStatus &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'state', 'contactPhone', 'contactEmail', 'operatingHours', 'planId', 'memberUids', 'updatedAt']))
+                       );
+      allow delete: if isSuperAdmin() && isValidId(tenantId);
+    }
+
+    match /branches/{branchId} {
+      allow get: if isSignedIn() && isValidId(branchId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(branchId) &&
+                       incoming().keys().hasAll(['tenantId', 'adminUid', 'name', 'address', 'city', 'state', 'postalCode', 'timezone', 'contactPhone', 'status', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'adminUid', 'name', 'address', 'city', 'state', 'postalCode', 'timezone', 'contactPhone', 'status', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       isValidBranch(incoming()) &&
+                       (isSuperAdmin() || (incoming().adminUid == request.auth.uid && isTenantAdmin(incoming().tenantId)));
+      allow update: if isSignedIn() && isValidId(branchId) && isValidBranch(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSuperAdmin() || existing().adminUid == request.auth.uid);
+      allow delete: if isSuperAdmin() && isValidId(branchId);
+    }
+
+    match /departments/{deptId} {
+      allow get: if isSignedIn() && isValidId(deptId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(deptId) &&
+                       incoming().keys().hasAll(['tenantId', 'adminUid', 'branchId', 'name', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'adminUid', 'branchId', 'name', 'description', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidDepartment(incoming()) &&
+                       (isSuperAdmin() || (incoming().adminUid == request.auth.uid && isTenantAdmin(incoming().tenantId)));
+      allow update: if isSignedIn() && isValidId(deptId) && isValidDepartment(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSuperAdmin() || existing().adminUid == request.auth.uid);
+      allow delete: if isSuperAdmin() && isValidId(deptId);
+    }
+
+    match /doctors/{doctorId} {
+      allow get: if isSignedIn() && isValidId(doctorId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(doctorId) &&
+                       incoming().keys().hasAll(['tenantId', 'adminUid', 'doctorUserId', 'branchIds', 'departmentName', 'publicName', 'qualification', 'specializationSlug', 'specializationName', 'bio', 'experienceYears', 'languages', 'city', 'clinicName', 'feeMinor', 'currency', 'verificationStatus', 'activeStatus', 'avatarKey', 'workStartHour', 'workEndHour', 'slotDurationMinutes', 'bufferMinutes', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'adminUid', 'doctorUserId', 'branchIds', 'departmentName', 'publicName', 'qualification', 'specializationSlug', 'specializationName', 'bio', 'experienceYears', 'languages', 'city', 'clinicName', 'feeMinor', 'currency', 'verificationStatus', 'activeStatus', 'avatarKey', 'workStartHour', 'workEndHour', 'slotDurationMinutes', 'bufferMinutes', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       isValidDoctor(incoming()) &&
+                       (isSuperAdmin() || (incoming().adminUid == request.auth.uid && isTenantAdmin(incoming().tenantId) && incoming().verificationStatus == 'pending'));
+      allow update: if isSignedIn() && isValidId(doctorId) && isValidDoctor(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isSuperAdmin() ||
+                         (existing().adminUid == request.auth.uid &&
+                          incoming().verificationStatus == existing().verificationStatus &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['branchIds', 'departmentName', 'publicName', 'qualification', 'bio', 'feeMinor', 'activeStatus', 'workStartHour', 'workEndHour', 'slotDurationMinutes', 'bufferMinutes', 'languages', 'updatedAt'])) ||
+                         (existing().doctorUserId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['bio', 'workStartHour', 'workEndHour', 'slotDurationMinutes', 'bufferMinutes', 'updatedAt']))
+                       );
+      allow delete: if isSuperAdmin() && isValidId(doctorId);
+    }
+
+    match /subscription_plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId);
+      allow list: if isSignedIn();
+      allow create: if isSuperAdmin() && isValidId(planId) &&
+                       incoming().keys().hasAll(['name', 'code', 'priceMonthlyMinor', 'priceAnnualMinor', 'currency', 'doctorLimit', 'branchLimit', 'features', 'active', 'displayOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'code', 'priceMonthlyMinor', 'priceAnnualMinor', 'currency', 'doctorLimit', 'branchLimit', 'features', 'active', 'displayOrder', 'createdAt', 'updatedAt']) &&
+                       isValidSubscriptionPlan(incoming());
+      allow update: if isSuperAdmin() && isValidId(planId) &&
+                       isValidSubscriptionPlan(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'priceMonthlyMinor', 'priceAnnualMinor', 'doctorLimit', 'branchLimit', 'features', 'active', 'displayOrder', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(planId);
+    }
+
+    match /tenant_subscriptions/{subId} {
+      allow get: if isSignedIn() && isValidId(subId) && (isSuperAdmin() || existing().adminUid == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.adminUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(subId) &&
+                       incoming().keys().hasAll(['tenantId', 'adminUid', 'planId', 'planName', 'billingInterval', 'amountMinor', 'currency', 'status', 'provider', 'renewalDateIso', 'cancelAtPeriodEnd', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'adminUid', 'planId', 'planName', 'billingInterval', 'amountMinor', 'currency', 'status', 'provider', 'renewalDateIso', 'cancelAtPeriodEnd', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       isValidTenantSubscription(incoming()) &&
+                       (isSuperAdmin() || (incoming().adminUid == request.auth.uid && incoming().status in ['pending_checkout', 'trial']));
+      allow update: if isSignedIn() && isValidId(subId) && isValidTenantSubscription(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isSuperAdmin() ||
+                         (existing().adminUid == request.auth.uid &&
+                          incoming().status == 'pending_checkout' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['planId', 'planName', 'billingInterval', 'amountMinor', 'status', 'cancelAtPeriodEnd', 'updatedAt']))
+                       );
+      allow delete: if false;
+    }
+
+    // Deterministic concurrency-safe slot locks (contains NO patient PII)
+    match /slot_locks/{slotKey} {
+      allow get: if isSignedIn() && isValidId(slotKey);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(slotKey) &&
+                       incoming().keys().hasAll(['tenantId', 'tenantAdminUid', 'doctorId', 'doctorUserId', 'branchId', 'dateIso', 'timeSlot', 'status', 'holderUserId', 'appointmentId', 'idempotencyKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'tenantAdminUid', 'doctorId', 'doctorUserId', 'branchId', 'dateIso', 'timeSlot', 'status', 'holderUserId', 'appointmentId', 'idempotencyKey', 'holdExpiresAt', 'createdAt', 'updatedAt']) &&
+                       isValidSlotLock(incoming()) && (
+                         (incoming().status in ['held', 'booked'] && incoming().holderUserId == request.auth.uid) ||
+                         (incoming().status == 'blocked' && (isSuperAdmin() || incoming().tenantAdminUid == request.auth.uid || incoming().doctorUserId == request.auth.uid))
+                       );
+      allow update: if isSignedIn() && isValidId(slotKey) && isValidSlotLock(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().doctorId == existing().doctorId &&
+                       incoming().branchId == existing().branchId &&
+                       incoming().dateIso == existing().dateIso &&
+                       incoming().timeSlot == existing().timeSlot &&
+                       incoming().createdAt == existing().createdAt && (
+                         isSuperAdmin() ||
+                         // Acquire a released/expired slot
+                         (existing().status in ['released', 'expired'] && incoming().status in ['held', 'booked'] && incoming().holderUserId == request.auth.uid) ||
+                         // Holder confirms or releases their own hold
+                         (existing().status == 'held' && existing().holderUserId == request.auth.uid && incoming().status in ['booked', 'released']) ||
+                         // Expired hold takeover
+                         (existing().status == 'held' && ('holdExpiresAt' in existing()) && existing().holdExpiresAt < request.time && incoming().status in ['held', 'booked'] && incoming().holderUserId == request.auth.uid) ||
+                         // Release booked slot on cancel/reschedule
+                         (existing().status == 'booked' && incoming().status == 'released' && (existing().holderUserId == request.auth.uid || existing().tenantAdminUid == request.auth.uid || existing().doctorUserId == request.auth.uid)) ||
+                         // Doctor or tenant admin toggles block/release on non-booked slot
+                         (existing().status != 'booked' && incoming().status in ['blocked', 'released'] && (existing().tenantAdminUid == request.auth.uid || existing().doctorUserId == request.auth.uid))
+                       );
+      allow delete: if isSuperAdmin() && isValidId(slotKey);
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (
+        isSuperAdmin() ||
+        existing().patientUserId == request.auth.uid ||
+        existing().doctorUserId == request.auth.uid ||
+        request.auth.uid in existing().tenantMemberUids
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        resource.data.patientUserId == request.auth.uid ||
+        resource.data.doctorUserId == request.auth.uid ||
+        request.auth.uid in resource.data.tenantMemberUids
+      );
+      allow create: if isSignedIn() && isValidId(appointmentId) &&
+                       incoming().keys().hasAll(['bookingReference', 'tenantId', 'branchId', 'branchName', 'clinicName', 'doctorId', 'doctorName', 'doctorSpecialization', 'doctorUserId', 'patientUserId', 'patientName', 'patientPhone', 'tenantMemberUids', 'slotKey', 'dateIso', 'timeSlot', 'timezone', 'status', 'feeMinor', 'currency', 'source', 'visitReason', 'cancellationReason', 'statusHistory', 'idempotencyKey', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['bookingReference', 'tenantId', 'branchId', 'branchName', 'clinicName', 'doctorId', 'doctorName', 'doctorSpecialization', 'doctorUserId', 'patientUserId', 'patientName', 'patientPhone', 'tenantMemberUids', 'slotKey', 'dateIso', 'timeSlot', 'timezone', 'status', 'feeMinor', 'currency', 'source', 'visitReason', 'cancellationReason', 'statusHistory', 'idempotencyKey', 'demoRecord', 'createdAt', 'updatedAt']) &&
+                       isValidAppointment(incoming()) &&
+                       incoming().status == 'confirmed' &&
+                       (isSuperAdmin() || incoming().patientUserId == request.auth.uid || request.auth.uid in incoming().tenantMemberUids);
+      allow update: if isSignedIn() && isValidId(appointmentId) && isValidAppointment(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().patientUserId == existing().patientUserId &&
+                       incoming().bookingReference == existing().bookingReference &&
+                       incoming().createdAt == existing().createdAt && (
+                         isSuperAdmin() ||
+                         // Terminal state locking for non-admins
+                         (!(existing().status in ['completed', 'cancelled', 'no_show']) && (
+                           // Patient cancel or reschedule own appointment
+                           (existing().patientUserId == request.auth.uid &&
+                            incoming().status in ['cancelled', 'confirmed'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'slotKey', 'dateIso', 'timeSlot', 'cancellationReason', 'statusHistory', 'updatedAt'])) ||
+                           // Doctor or tenant staff lifecycle transitions
+                           ((existing().doctorUserId == request.auth.uid || request.auth.uid in existing().tenantMemberUids) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'slotKey', 'dateIso', 'timeSlot', 'cancellationReason', 'statusHistory', 'updatedAt']))
+                         ))
+                       );
+      allow delete: if false;
+    }
+
+    match /prescriptions/{rxId} {
+      allow get: if isSignedIn() && isValidId(rxId) && (
+        isSuperAdmin() ||
+        existing().patientUserId == request.auth.uid ||
+        existing().doctorUserId == request.auth.uid ||
+        request.auth.uid in existing().tenantMemberUids
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        resource.data.patientUserId == request.auth.uid ||
+        resource.data.doctorUserId == request.auth.uid ||
+        request.auth.uid in resource.data.tenantMemberUids
+      );
+      allow create: if isSignedIn() && isValidId(rxId) &&
+                       incoming().keys().hasAll(['tenantId', 'appointmentId', 'bookingReference', 'doctorId', 'doctorName', 'doctorUserId', 'patientUserId', 'patientName', 'tenantMemberUids', 'diagnosisNote', 'medications', 'adviceNote', 'documentRefName', 'sharedWithPatient', 'version', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'appointmentId', 'bookingReference', 'doctorId', 'doctorName', 'doctorUserId', 'patientUserId', 'patientName', 'tenantMemberUids', 'diagnosisNote', 'medications', 'adviceNote', 'documentRefName', 'sharedWithPatient', 'version', 'createdAt', 'updatedAt']) &&
+                       isValidPrescription(incoming()) &&
+                       (isSuperAdmin() || incoming().doctorUserId == request.auth.uid || request.auth.uid in incoming().tenantMemberUids);
+      allow update: if isSignedIn() && isValidId(rxId) && isValidPrescription(incoming()) &&
+                       incoming().patientUserId == existing().patientUserId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSuperAdmin() || existing().doctorUserId == request.auth.uid || request.auth.uid in existing().tenantMemberUids);
+      allow delete: if false;
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(notifId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'body', 'channel', 'eventType', 'readStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'body', 'channel', 'eventType', 'readStatus', 'createdAt', 'updatedAt']) &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(notifId) && isValidNotification(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['readStatus', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(notifId) && existing().userId == request.auth.uid;
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (isSuperAdmin() || existing().actorUserId == request.auth.uid);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.actorUserId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(logId) &&
+                       incoming().keys().hasAll(['actorUserId', 'actorEmail', 'tenantId', 'action', 'resourceType', 'resourceId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUserId', 'actorEmail', 'tenantId', 'action', 'resourceType', 'resourceId', 'summary', 'createdAt']) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().actorUserId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /tenant_members/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && (
+        isSuperAdmin() ||
+        existing().adminUid == request.auth.uid ||
+        existing().userId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isSuperAdmin() ||
+        resource.data.adminUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(memberId) &&
+                       incoming().keys().hasAll(['tenantId', 'adminUid', 'userId', 'memberName', 'memberEmail', 'memberRole', 'permissions', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['tenantId', 'adminUid', 'userId', 'memberName', 'memberEmail', 'memberRole', 'permissions', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTenantMember(incoming()) &&
+                       (isSuperAdmin() || incoming().adminUid == request.auth.uid);
+      allow update: if isSignedIn() && isValidId(memberId) && isValidTenantMember(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isSuperAdmin() || existing().adminUid == request.auth.uid);
+      allow delete: if isSuperAdmin() && isValidId(memberId);
+    }
+  }
+}

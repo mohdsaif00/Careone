@@ -1,0 +1,6 @@
+{
+  "name": "HealthConnect",
+  "description": "Multi-tenant healthcare appointment marketplace, doctor discovery, clinic dashboard, and platform admin app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

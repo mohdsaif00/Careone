@@ -1,0 +1,803 @@
+HEALTHCONNECT — COMPLETE FULL-STACK APPLICATION BUILD PROMPT Version:
+1.0 Project type: Multi-tenant Healthcare SaaS + Doctor Discovery &
+Appointment Marketplace
+
+============================================================ 1. ROLE AND
+OBJECTIVE ============================================================
+
+Act as a senior product architect, UI/UX designer, frontend engineer,
+backend engineer, database architect, DevOps engineer, and application
+security engineer.
+
+Build a production-minded, responsive healthcare platform named
+“HealthConnect” (working name; keep the brand name configurable). The
+platform connects patients with clinics, hospitals, departments, and
+verified doctors. Patients can discover doctors by disease
+category/specialization, view profiles and real-time availability, and
+book appointments. Clinics and hospitals subscribe to monthly plans to
+manage their doctors, schedules, appointments, patients, prescriptions,
+reports, staff, and analytics.
+
+This is a multi-tenant SaaS platform. Multiple independent
+clinics/hospitals use the same application, but each tenant’s private
+data must be isolated. A central Super Admin manages the platform,
+tenants, subscriptions, plans, and platform-level settings.
+
+Do not build only a static UI or fake demo. Implement working frontend,
+backend APIs, database schema/migrations, authentication, authorization,
+booking logic, Redis usage, validation, error handling, tests, and setup
+documentation. If a third-party integration cannot be configured without
+credentials, implement a clean adapter/interface, environment variables,
+and a clearly marked development mock.
+
+Do not invent real doctors, qualifications, reviews, medical claims, or
+live availability. Seed data must be clearly labelled as sample/demo
+data.
+
+============================================================ 2. USER
+ROLES AND ACCESS CONTROL
+============================================================
+
+Implement role-based access control (RBAC) with tenant scoping.
+
+A. PUBLIC / PATIENT - Browse public disease categories and
+specializations. - Search doctors by specialty, clinic/hospital, city,
+language, fee range, and availability. - View doctor profile, verified
+credentials status, experience, clinic address, consultation fee,
+timings, and available slots. - Register/login, manage profile,
+book/cancel/reschedule appointments according to clinic policy. - View
+own appointments, booking status, prescriptions and reports shared with
+them. - Receive booking confirmations and reminders. - Manage consent
+and notification preferences.
+
+B. DOCTOR - Access only their own doctor workspace and assigned
+tenant. - View personal schedule and appointments. - Set working hours,
+breaks, leave, slot duration, and booking buffers where permitted. -
+View relevant patient appointment details. - Mark appointment as
+arrived, in consultation, completed, or no-show. - Create and securely
+share prescriptions/visit notes where enabled. - Never access another
+doctor’s or another tenant’s private records without explicit
+authorization.
+
+C. CLINIC / HOSPITAL ADMIN - Manage one or more authorized clinic
+locations/branches. - Add/invite doctors and staff; assign roles and
+permissions. - Configure departments, specializations, consultation
+fees, schedules, holidays, and appointment policies. - View/manage
+appointments and patient records within their tenant, subject to
+permissions. - Upload/share prescriptions and reports where enabled. -
+View operational analytics and subscription information. - Manage
+notification templates and clinic profile. - Cannot access Super Admin
+functions or another tenant’s data.
+
+D. RECEPTIONIST / STAFF - Limited permissions configurable by tenant
+admin. - Create bookings on behalf of patients, check-in patients,
+update appointment status, and manage schedule as permitted. - No
+unrestricted access to medical records or billing data unless explicitly
+granted.
+
+E. SUPER ADMIN / PLATFORM OWNER - Manage tenant onboarding, verification
+status, suspension/reactivation, and tenant support. - Manage
+subscription plans, feature limits, billing status, and platform
+configuration. - View aggregate platform metrics and subscription
+revenue. - Manage disease categories and public directory taxonomy. -
+Review reported listings and doctor verification submissions. - Access
+tenant data only through audited, explicitly authorized support
+workflows; never provide unrestricted casual access. - Maintain
+immutable audit records for sensitive administrative actions.
+
+============================================================ 3.
+PATIENT-FACING APPLICATION WORKFLOW
+============================================================
+
+Create a clean, trustworthy, mobile-first patient experience.
+
+Main workflow: 1. Patient opens HealthConnect website/app. 2. Patient
+searches by disease, symptom category, specialty, doctor, clinic, or
+location. 3. Patient selects a disease category, for example Heart
+Disease. 4. Show relevant specialties and doctors, such as
+Cardiologists. Do not diagnose patients or claim that a doctor is
+suitable for a disease without clinically reviewed taxonomy. 5. Patient
+filters and compares doctor listings. 6. Patient opens a doctor profile.
+7. Patient selects clinic/branch if the doctor works at multiple
+locations. 8. Patient selects date and sees only currently bookable
+slots. 9. Patient selects a slot and enters/ confirms required patient
+details. 10. Backend temporarily holds the slot for a short configurable
+period during checkout, if payment is required. 11. Backend confirms
+booking atomically and prevents double booking. 12. Patient receives
+booking confirmation and appointment reference. 13. Patient can view,
+cancel, or reschedule according to clinic policy. 14. Patient receives
+configurable reminders through supported channels.
+
+Patient pages: - Home / discovery page - Disease categories - Specialty
+listing - Doctor search results - Doctor profile - Clinic/hospital
+profile - Branch/location details - Availability calendar - Booking
+details and confirmation - Patient registration/login - Patient
+dashboard - My appointments - Appointment detail - Prescriptions and
+reports - Profile and notification preferences - Help, privacy policy,
+terms, and cancellation policy
+
+Doctor cards should show: - Doctor name and profile image (only if
+supplied/authorized) - Verified qualification status (only after
+verification) - Specialization - Experience (verified data only) -
+Languages - Clinic/branch - Consultation fee - Next available slot -
+Rating/review information only if a real, moderated review system exists
+
+Never use “best doctor” as an unsupported medical ranking. Use
+transparent sorting such as earliest availability, distance, verified
+credentials, patient feedback, or relevance.
+
+============================================================ 4. CLINIC /
+HOSPITAL DASHBOARD
+============================================================
+
+Build a separate, responsive dashboard for each tenant.
+
+Dashboard overview: - Today’s appointments - Upcoming appointments -
+Completed/cancelled/no-show counts - Total registered patients - Active
+doctors - Department/branch overview - Recent activity - Subscription
+plan and renewal status
+
+Modules: A. Clinic Profile - Name, logo, address, contact details,
+operating hours, map/location link - Public profile visibility and
+verification status - Branches and departments
+
+B. Doctor Management - Add doctor, invite doctor, edit, deactivate -
+Doctor profile and credentials submission - Specialization and
+department assignment - Branch assignment - Consultation fees - Working
+schedule and leave calendar - Verification workflow
+
+C. Schedule & Availability - Weekly recurring schedule - Multiple shifts
+per day - Breaks and blocked periods - Holidays and doctor leave - Slot
+duration and buffer - Advance booking window - Same-day booking cutoff -
+Per-branch schedule - Manual slot blocking - Calendar views: day, week,
+month - Show available, held, booked, cancelled, and blocked slots with
+clear labels
+
+D. Appointment Management - List/calendar views - Search and filters -
+Create booking for walk-in/call patients - Confirm/cancel/reschedule -
+Check-in and appointment status - Appointment notes with permission
+controls - Export permitted operational data
+
+E. Patient Management - Patient directory scoped to tenant - Basic
+contact/profile information - Appointment history - Consents and
+data-sharing status - Medical information only where needed and
+access-controlled - Secure document upload and sharing
+
+F. Prescriptions & Reports - Doctor-authored prescription workflow -
+Upload reports/documents - Patient access and sharing permissions -
+Versioning and audit trail - Do not generate medical advice
+automatically
+
+G. Reports & Analytics - Appointment volume by date/doctor/department -
+Cancellation and no-show rates - Operational revenue summaries if
+payment data is integrated - Export permissions and audit logging
+
+H. Staff & Permissions - Invite staff - Assign roles - Fine-grained
+permissions - Revoke access and sessions
+
+I. Subscription & Billing - Current plan, renewal date, invoice history,
+payment status - Upgrade/downgrade flow - Feature usage and plan
+limits - Grace period and read-only/suspension rules clearly defined
+
+============================================================ 5. SUPER
+ADMIN DASHBOARD
+============================================================
+
+Create a separate protected Super Admin application area.
+
+Features: - Platform overview: total tenants, active tenants, suspended
+tenants, doctors, appointments, subscriptions. - Tenant list with
+search, filters, onboarding status, plan, and renewal date. - Tenant
+detail and audited support actions. - Approve/reject tenant and doctor
+verification submissions. - Create/edit/archive subscription plans. -
+Configure plan feature limits. - View subscription events, payment
+failures, renewals, refunds where supported. - Manage disease
+categories, specialties, and taxonomy. - Manage public content, FAQs,
+and platform announcements. - Review complaints/reports. - Audit log
+viewer. - System health overview and background job status.
+
+Protect Super Admin routes on the server. Hiding a menu item in the
+frontend is not authorization.
+
+============================================================ 6.
+SUBSCRIPTION PLANS
+============================================================
+
+Create editable plans in the database. Do not hard-code pricing or
+limits into the UI.
+
+Initial suggested monthly plans:
+
+STARTER — INR 999/month - 1 clinic location - Up to 2 active doctors -
+Appointment booking - Doctor availability calendar - Basic patient
+management - Basic dashboard
+
+PROFESSIONAL — INR 1,999/month - 1 clinic location initially
+(configurable) - Up to 10 active doctors - All Starter features -
+Prescription/document management - Patient appointment history -
+WhatsApp/SMS notifications subject to provider charges - Advanced
+scheduling - Operational reports
+
+ENTERPRISE — INR 4,999/month - Up to 30 active doctors initially -
+Multiple branches - All Professional features - Advanced analytics -
+Staff accounts and granular permissions - Priority support - Custom
+branding options
+
+Requirements: - Super Admin can change prices, billing interval, doctor
+limits, branch limits, and feature flags. - Support monthly and optional
+annual billing. - Integrate Razorpay subscription/payment APIs using
+server-side verification and webhooks. - Never trust payment success
+based only on frontend redirect. - Handle pending, active, past_due,
+cancelled, expired, trial, and suspended states. - Make payment webhook
+processing idempotent. - Do not silently delete tenant data when a
+subscription expires. - Define grace period and read-only access
+behavior. - Keep third-party messaging usage charges
+separate/configurable.
+
+============================================================ 7. REQUIRED
+TECHNOLOGY STACK
+============================================================
+
+Use a maintainable TypeScript-first architecture.
+
+FRONTEND - Next.js (current stable App Router) - React - TypeScript with
+strict mode - Tailwind CSS - shadcn/ui or accessible equivalent
+components - React Hook Form + Zod for forms and validation - TanStack
+Query for server state where appropriate - Calendar component with
+accessible day/week/month views - Responsive design for mobile, tablet,
+and desktop - Separate route groups/layouts for public, patient, clinic,
+doctor, and Super Admin areas
+
+BACKEND - Node.js + NestJS - TypeScript - REST API with version prefix,
+e.g. /api/v1 - OpenAPI/Swagger documentation - Prisma ORM - PostgreSQL
+as primary relational database - Redis for caching, rate limiting,
+distributed locks/short-lived holds where appropriate, and background
+job infrastructure - BullMQ for background jobs - WebSocket or
+Server-Sent Events only where live updates materially improve the
+experience - Structured logging and centralized error handling
+
+DATABASE - PostgreSQL - Prisma migrations and seed scripts - Foreign
+keys, unique constraints, indexes, and transactions - Use UTC for stored
+timestamps; convert to clinic timezone for display and scheduling -
+Store currency as integer minor units (paise) plus ISO currency code,
+not floating point - Use soft deletion only where appropriate; preserve
+audit and legally required records - Define data retention and deletion
+workflows
+
+REDIS Use Redis for: 1. Caching public disease categories and specialty
+lists. 2. Caching public doctor/clinic directory results with short TTL
+and safe invalidation. 3. Rate limiting login, OTP, search, and booking
+endpoints. 4. Short-lived booking holds with expiration. 5. BullMQ
+queues for reminders, email/SMS/WhatsApp notifications, report exports,
+and subscription events. 6. WebSocket/SSE pub-sub for appointment
+calendar updates if needed. 7. Temporary OTP/session-related data only
+with secure expiry and careful design. 8. Distributed coordination only
+when justified; PostgreSQL constraints and transactions remain the final
+authority for bookings.
+
+Do not use Redis as the permanent source of truth for appointments,
+payments, patient records, or subscription state. Redis locks alone must
+never be the only double-booking protection.
+
+INFRASTRUCTURE - Docker and Docker Compose for local development -
+Separate development, staging, and production environments - CI pipeline
+for lint, typecheck, tests, migration checks, and build - Deploy
+frontend and backend independently - Managed PostgreSQL and Redis in
+production - Object storage for documents (S3-compatible) - CDN for
+public static assets - Error monitoring and uptime monitoring -
+Automated encrypted backups and restore testing
+
+============================================================ 8. DATABASE
+DESIGN — REQUIRED ENTITIES
+============================================================
+
+Design a normalized PostgreSQL schema with tenant-aware relations.
+Include createdAt, updatedAt, appropriate indexes, and audit fields.
+
+Core entities (adapt names as needed):
+
+1.  User
+
+-   id, name, email, phone, passwordHash or externalAuthId
+-   status, emailVerifiedAt, phoneVerifiedAt
+-   createdAt, updatedAt, lastLoginAt
+
+2.  Role / Permission / UserRole
+
+-   Role definitions and granular permission mapping
+-   User may have different roles in different tenants
+
+3.  Tenant
+
+-   id, name, slug, type (clinic/hospital)
+-   logo, contact details, timezone, status, verificationStatus
+-   createdAt, updatedAt
+
+4.  TenantMembership
+
+-   id, tenantId, userId, roleId, status
+-   unique membership constraints
+
+5.  Branch
+
+-   id, tenantId, name, address, city, state, postalCode
+-   latitude/longitude optional, timezone, contact details, status
+
+6.  Department
+
+-   id, tenantId, branchId optional, name, description, status
+
+7.  DiseaseCategory
+
+-   id, name, slug, description, icon, parentId optional
+-   active, displayOrder
+-   Keep disease taxonomy informational; do not infer a diagnosis.
+
+8.  Specialization
+
+-   id, name, slug, description, active
+
+9.  Doctor
+
+-   id, userId optional, publicName, bio, experienceYears
+-   qualification details, verificationStatus, languages
+-   profileImageId optional, status
+
+10. DoctorSpecialization
+
+-   doctorId, specializationId
+
+11. DoctorTenantAssignment
+
+-   doctorId, tenantId, branchId, departmentId
+-   consultationFeeMinor, currency, status
+-   tenant-specific public profile and booking settings
+
+12. DoctorSchedule
+
+-   id, doctorId, branchId, weekday, startTime, endTime
+-   slotDurationMinutes, bufferMinutes, effectiveFrom, effectiveTo
+-   timezone and active status
+
+13. ScheduleBreak / DoctorLeave / BlockedSlot
+
+-   Schedule breaks, holidays, leave, and manually blocked periods
+-   Include startAt/endAt and timezone-aware interpretation
+
+14. PatientProfile
+
+-   id, userId, dateOfBirth optional, contact details
+-   emergency contact optional, preferences
+-   Store only necessary personal information
+
+15. PatientConsent
+
+-   patientId, tenantId, consentType, version, grantedAt, withdrawnAt
+-   Track purpose and data-sharing scope
+
+16. Appointment
+
+-   id, tenantId, branchId, doctorId, patientId
+-   startAt, endAt, timezone, status
+-   bookingReference, consultationFeeMinor, currency
+-   source (web/admin/walk-in), cancellationReason
+-   createdByUserId, createdAt, updatedAt
+
+17. AppointmentStatusHistory
+
+-   appointmentId, oldStatus, newStatus, changedBy, reason, createdAt
+
+18. BookingHold
+
+-   id, tenantId, doctorId, branchId, patientId
+-   startAt, endAt, expiresAt, status, idempotencyKey
+-   Holds may be stored in PostgreSQL for reliable coordination; Redis
+    may accelerate expiry/lookup.
+-   Ensure expired holds no longer block a slot.
+
+19. Prescription
+
+-   id, tenantId, appointmentId, doctorId, patientId
+-   authoredAt, status, secure document/reference
+-   Do not store or expose prescription data in public APIs.
+
+20. MedicalDocument
+
+-   id, tenantId, patientId, appointmentId optional
+-   objectStorageKey, fileName, mimeType, size, checksum
+-   uploadedBy, access scope, createdAt
+
+21. Review
+
+-   id, patientId, doctorId, appointmentId
+-   rating, text, moderationStatus, createdAt
+-   Only allow eligible patients to review completed appointments;
+    prevent duplicates and abuse.
+
+22. SubscriptionPlan
+
+-   id, name, priceMinor, currency, billingInterval
+-   doctorLimit, branchLimit, featureConfig JSON, active
+
+23. TenantSubscription
+
+-   id, tenantId, planId, provider, providerSubscriptionId
+-   status, currentPeriodStart, currentPeriodEnd, cancelAtPeriodEnd
+
+24. Payment
+
+-   id, tenantId, subscriptionId, providerPaymentId
+-   amountMinor, currency, status, idempotencyKey, paidAt
+
+25. Invoice
+
+-   id, tenantId, paymentId, invoiceNumber, amountMinor
+-   tax fields where applicable, document key, issuedAt
+
+26. Notification
+
+-   id, userId, tenantId optional, channel, templateKey
+-   payload, status, providerMessageId, sentAt, failureReason
+
+27. AuditLog
+
+-   id, actorUserId, tenantId optional, action, resourceType, resourceId
+-   metadata with sensitive fields redacted, IP/user-agent where lawful
+-   createdAt
+
+28. WebhookEvent
+
+-   id, provider, providerEventId, eventType, receivedAt, processedAt,
+    status
+-   Unique provider + providerEventId for idempotency.
+
+29. SupportTicket / PlatformSetting (if needed)
+
+-   Tenant support, platform settings, and configuration history.
+
+Database requirements: - Add indexes for doctor availability queries,
+appointment lists, tenant filters, patient history, and subscription
+status. - Use foreign keys and appropriate on-delete behavior. - Prevent
+overlapping active appointments for the same doctor/branch using a
+robust transaction strategy and, where feasible, PostgreSQL exclusion
+constraints on time ranges. - Define how a doctor working at multiple
+branches is scheduled without overlapping. - Enforce tenant scope in
+every tenant-owned query. Consider PostgreSQL Row-Level Security as an
+additional defense, not a replacement for application authorization. -
+Never rely only on a tenantId sent by the client. Derive authorized
+tenant scope from the authenticated membership/session.
+
+============================================================ 9.
+APPOINTMENT BOOKING ENGINE — CRITICAL
+============================================================
+
+Build booking as a concurrency-safe backend workflow.
+
+Availability calculation must consider: - Doctor’s recurring schedule -
+Branch timezone - Schedule effective dates - Breaks and holidays -
+Doctor leave - Manually blocked slots - Existing confirmed
+appointments - Active booking holds - Slot duration and buffer - Booking
+advance window and cutoff - Clinic-specific policies
+
+Booking endpoint example: POST /api/v1/appointments/holds POST
+/api/v1/appointments/confirm POST /api/v1/appointments/:id/cancel POST
+/api/v1/appointments/:id/reschedule GET
+/api/v1/doctors/:doctorId/availability?branchId=…&date=…
+
+Booking behavior: 1. Client requests availability. 2. Server computes
+bookable slots from authoritative database data. 3. Patient selects a
+slot. 4. Server validates it again and creates a short-lived hold. 5. If
+payment is required, payment is initiated using a server-created order.
+6. Payment webhook or server-side verification confirms payment. 7. In a
+database transaction, server checks conflicts and converts hold to
+confirmed appointment. 8. If payment fails or hold expires, release the
+hold. 9. Queue confirmation and reminder notifications. 10. Return a
+booking reference and clear status.
+
+Concurrency and reliability: - Use PostgreSQL transactions and
+appropriate row/advisory locking or exclusion constraints. - Add
+idempotency keys for booking and payment requests. - A retry must not
+create duplicate appointments or charges. - Redis may store short-lived
+hold metadata and publish updates, but PostgreSQL is authoritative. -
+Add integration tests where two users attempt to book the same slot
+simultaneously; exactly one booking may succeed. - Handle webhook
+retries and out-of-order events safely. - Store all appointment
+timestamps in UTC and display in the clinic’s timezone. - Clearly
+distinguish available, temporarily held, booked, blocked, cancelled, and
+unavailable states.
+
+============================================================ 10. BACKEND
+API MODULES ============================================================
+
+Organize NestJS modules by domain.
+
+Public: - GET /api/v1/categories - GET /api/v1/specializations - GET
+/api/v1/tenants - GET /api/v1/tenants/:slug - GET /api/v1/doctors - GET
+/api/v1/doctors/:id - GET /api/v1/doctors/:id/availability
+
+Authentication: - POST /api/v1/auth/register - POST /api/v1/auth/login -
+POST /api/v1/auth/logout - POST /api/v1/auth/refresh - POST
+/api/v1/auth/forgot-password - POST /api/v1/auth/reset-password - OTP
+endpoints only if secure provider integration is configured
+
+Patient: - GET/PATCH /api/v1/patient/profile - GET
+/api/v1/patient/appointments - GET /api/v1/patient/documents - GET
+/api/v1/patient/prescriptions
+
+Appointments: - POST /api/v1/appointments/holds - POST
+/api/v1/appointments/confirm - GET /api/v1/appointments/:id - POST
+/api/v1/appointments/:id/cancel - POST
+/api/v1/appointments/:id/reschedule
+
+Tenant dashboard: - GET /api/v1/tenant/dashboard - CRUD
+/api/v1/tenant/doctors - CRUD /api/v1/tenant/branches - CRUD
+/api/v1/tenant/departments - CRUD /api/v1/tenant/schedules - GET
+/api/v1/tenant/appointments - PATCH
+/api/v1/tenant/appointments/:id/status - CRUD /api/v1/tenant/staff - GET
+/api/v1/tenant/reports - GET /api/v1/tenant/subscription
+
+Super Admin: - /api/v1/admin/tenants - /api/v1/admin/plans -
+/api/v1/admin/subscriptions - /api/v1/admin/verifications -
+/api/v1/admin/categories - /api/v1/admin/audit-logs -
+/api/v1/admin/metrics
+
+Payments and webhooks: - POST /api/v1/billing/checkout - POST
+/api/v1/webhooks/razorpay - Verify webhook signatures and process events
+idempotently.
+
+Use DTO validation, pagination, filtering, sorting allowlists,
+consistent response shapes, and correct HTTP status codes. Avoid leaking
+stack traces or sensitive fields.
+
+============================================================ 11. REDIS
+AND BACKGROUND JOB DESIGN
+============================================================
+
+Use a dedicated Redis connection/configuration and BullMQ.
+
+Suggested queues: - appointment-confirmations - appointment-reminders -
+notification-delivery - subscription-renewals - payment-reconciliation -
+report-exports - cleanup-expired-holds
+
+Job requirements: - Retry with exponential backoff where appropriate. -
+Dead-letter handling or failed-job review. - Idempotent processors. -
+Respect patient notification preferences and consent. - Do not include
+sensitive medical details in notification text. - Log job IDs and
+outcomes without logging private patient data.
+
+Caching: - Public categories: longer TTL. - Public directory/search
+results: short TTL. - Availability: very short TTL or no cache for final
+booking validation. - Invalidate relevant cache when doctors, schedules,
+branches, or public profiles change. - Never serve one tenant’s private
+cached data to another tenant. Include tenant scope in cache keys.
+
+Rate limiting: - Login and OTP endpoints - Search endpoints - Booking
+hold/confirm endpoints - File upload endpoints - Public review
+submissions
+
+Example cache key patterns: hc:public:categories:v1
+hc:public:doctors:{filtersHash} hc:tenant:{tenantId}:dashboard:{period}
+hc:availability:{doctorId}:{branchId}:{date} hc:rate:{ip}:{route}
+hc:booking-hold:{holdId}
+
+Do not put raw passwords, access tokens, medical records, or unnecessary
+personal data in Redis keys or values.
+
+============================================================ 12. UI/UX
+AND DESIGN SYSTEM
+============================================================
+
+Visual direction: - Modern, clean, trustworthy healthcare design. -
+Primary palette: healthcare blue, white, light blue-gray; restrained
+green for successful states. - Accessible contrast and readable
+typography. - Rounded cards, subtle shadows, clear spacing, simple
+icons. - Mobile-first patient experience. - Professional desktop
+dashboard for clinics and hospitals. - Do not overload screens with too
+many charts. - Use skeleton loading, empty states, error states, success
+feedback, and confirmation dialogs. - Use accessible labels, keyboard
+navigation, focus states, and semantic HTML.
+
+Patient homepage sections: - Header with logo, search, login/profile -
+Hero: “Find the right doctor. Book with confidence.” - Search by
+disease, specialty, doctor, clinic, or location - Popular specialties -
+How it works - Featured verified clinics/doctors (only
+real/seed-labelled content) - Safety/privacy information - Footer with
+legal/help links
+
+Disease category examples: - Heart & Cardiovascular Care - Neurology -
+Orthopedics - Pediatrics - Eye Care - Dermatology - Gynecology - Dental
+Care - General Medicine - ENT
+
+Use clinically reviewed category labels and avoid symptom-to-diagnosis
+automation.
+
+Doctor profile: - Professional details - Verification indicator -
+Specialties - Clinic/branch locations - Consultation fee - Availability
+calendar - Patient reviews if valid - Book appointment CTA
+
+Calendar: - Date navigation - Available slots selectable - Booked slots
+visibly unavailable, without exposing patient identity - Held slots not
+bookable by others - Blocked/leave slots clearly unavailable - Timezone
+shown where relevant
+
+============================================================ 13.
+SECURITY, PRIVACY, AND COMPLIANCE
+============================================================
+
+Treat this as a sensitive healthcare application.
+
+Implement: - HTTPS in production - Secure, HttpOnly, SameSite cookies
+for session tokens where applicable - Strong password hashing (Argon2id
+or bcrypt with suitable parameters) - CSRF protection where cookie-based
+auth requires it - Strict CORS allowlist - Input validation and output
+encoding - SQL injection protection through ORM and parameterized
+queries - XSS protection and safe rich-text handling - Rate limiting and
+abuse protection - RBAC and tenant authorization on every protected
+API - Audit logging for sensitive record access and changes - Encryption
+in transit and encryption at rest through infrastructure/key
+management - Secure file upload validation, size limits, MIME checks,
+malware scanning where available, and private object storage - Signed
+short-lived document URLs - Secrets only in environment/secret manager,
+never committed - Dependency scanning and security headers - Backup
+encryption and restore drills - Data minimization, retention,
+correction, export, and deletion workflows - Consent records and privacy
+notices - Incident response and breach notification procedures
+
+Review applicable Indian laws and rules before production, including the
+Digital Personal Data Protection Act and rules in force, applicable
+healthcare/medical record requirements, telemedicine rules if
+teleconsultation is added, and payment-provider requirements. Do not
+claim legal compliance automatically; obtain qualified legal/security
+review.
+
+Do not build diagnosis, treatment recommendations, emergency triage, or
+AI medical advice into the MVP. Clearly state that the platform is for
+discovery and appointment management, not emergency care. Emergency
+guidance must be reviewed by qualified professionals.
+
+============================================================ 14.
+NOTIFICATIONS AND INTEGRATIONS
+============================================================
+
+Implement provider adapters so providers can be changed without
+rewriting business logic.
+
+Channels: - Email - SMS - WhatsApp Business API, only after approved
+provider setup and consent - In-app notifications
+
+Events: - Account verification - Appointment hold expiry - Appointment
+confirmed - Appointment cancelled - Appointment rescheduled - Reminder
+before appointment - Doctor schedule changed - Subscription payment
+success/failure - Subscription renewal/expiry
+
+Keep notification templates configurable. Do not include diagnosis,
+prescription, or sensitive medical details in SMS/WhatsApp messages. Use
+a secure link to the authenticated app when private details are needed.
+
+Payments: - Razorpay integration for clinic/hospital SaaS
+subscriptions. - Patient appointment payment should be
+optional/configurable per tenant and must be separately modelled from
+platform subscription payments. - Verify signatures/webhooks
+server-side. - Never store card numbers, CVV, or sensitive payment
+credentials.
+
+============================================================ 15. TESTING
+REQUIREMENTS
+============================================================
+
+Add: - Unit tests for services and validation. - API integration
+tests. - Authentication and authorization tests. - Tenant isolation
+tests. - Booking conflict/concurrency tests. - Redis cache and queue
+tests. - Payment webhook signature/idempotency tests. - Subscription
+limit enforcement tests. - File access permission tests. - Frontend
+component and critical flow tests. - End-to-end tests for patient
+booking and clinic appointment management.
+
+Critical acceptance tests: 1. Patient can find a doctor by specialty. 2.
+Patient can view the doctor’s availability for a selected branch/date.
+3. Two patients cannot book the same doctor/time slot. 4. A booking hold
+expires and the slot becomes available again. 5. A clinic admin cannot
+access another clinic’s data by changing IDs. 6. A doctor sees only
+assigned tenant/branch appointments. 7. Plan limits prevent adding
+doctors/branches beyond allowed limits. 8. A failed or duplicated
+payment webhook does not create duplicate subscription/payment records.
+9. Cancel/reschedule updates availability correctly. 10. Reminder jobs
+do not send after cancellation. 11. Private documents cannot be opened
+without authorization. 12. Super Admin actions are audited.
+
+============================================================ 16. PROJECT
+STRUCTURE ============================================================
+
+Use a monorepo, for example:
+
+healthconnect/ apps/ web/ # Next.js frontend api/ # NestJS backend
+worker/ # BullMQ background worker (or worker module) packages/ ui/ #
+Shared UI components config/ # Shared lint/TypeScript configuration
+types/ # Shared API types where appropriate validation/ # Shared Zod
+schemas where appropriate prisma/ schema.prisma migrations/ seed.ts
+infrastructure/ docker/ scripts/ docs/ architecture.md api.md
+database.md deployment.md security.md docker-compose.yml .env.example
+README.md
+
+You may adjust the structure if there is a clear engineering reason.
+Keep domain logic out of UI components.
+
+============================================================ 17.
+ENVIRONMENT VARIABLES
+============================================================
+
+Create .env.example with placeholder values only, including:
+
+NODE_ENV= WEB_URL= API_URL= DATABASE_URL= REDIS_URL= JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET= COOKIE_SECRET= ENCRYPTION_KEY= RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET= RAZORPAY_WEBHOOK_SECRET= EMAIL_PROVIDER=
+EMAIL_API_KEY= SMS_PROVIDER= SMS_API_KEY= WHATSAPP_PROVIDER=
+WHATSAPP_API_TOKEN= S3_ENDPOINT= S3_BUCKET= S3_REGION= S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY= SENTRY_DSN=
+
+Validate required environment variables at application startup. Never
+commit real secrets.
+
+============================================================ 18.
+DELIVERY ORDER
+============================================================
+
+Build in practical milestones. Do not generate the entire project as
+disconnected mock screens.
+
+Milestone 1: - Confirm architecture and data model. - Create monorepo,
+Docker Compose, PostgreSQL, Redis. - Configure Prisma migrations and
+seed data. - Implement health checks and environment validation.
+
+Milestone 2: - Authentication, RBAC, tenant membership, tenant
+isolation. - Patient, doctor, clinic, and Super Admin route layouts.
+
+Milestone 3: - Public disease/specialty directory. - Clinic and doctor
+profiles. - Search and filters.
+
+Milestone 4: - Doctor schedule and availability engine. - Booking holds,
+atomic confirmation, cancellation, rescheduling. - Concurrency tests.
+
+Milestone 5: - Clinic dashboard and doctor workspace. - Appointment and
+patient management.
+
+Milestone 6: - Subscription plans, Razorpay integration, webhooks,
+feature limits.
+
+Milestone 7: - Redis caching, BullMQ workers, reminders,
+notifications. - Secure file/document handling.
+
+Milestone 8: - Super Admin dashboard, audit logs, reports, analytics.
+
+Milestone 9: - End-to-end tests, security review, performance testing,
+deployment docs.
+
+At the end of every milestone: - Run lint, typecheck, tests, and
+build. - Fix errors before moving forward. - Update README and
+architecture documentation. - List completed features, pending
+integrations, and known limitations. - Do not claim a feature works
+unless it is implemented and tested.
+
+============================================================ 19. FINAL
+EXPECTED OUTPUT
+============================================================
+
+Deliver: 1. Complete frontend source code. 2. Complete backend source
+code. 3. PostgreSQL Prisma schema and migrations. 4. Seed script with
+clearly labelled demo data. 5. Redis configuration and actual
+Redis-backed features. 6. BullMQ worker and job processors. 7.
+Authentication and RBAC. 8. Patient booking workflow. 9. Clinic/hospital
+dashboard. 10. Doctor workspace. 11. Super Admin dashboard. 12.
+Subscription and billing modules. 13. API documentation
+(OpenAPI/Swagger). 14. Automated tests. 15. Docker Compose setup. 16.
+.env.example. 17. README with exact local setup commands. 18. Production
+deployment and backup guidance. 19. Security and privacy checklist.
+
+FINAL INSTRUCTION: Prioritize correctness, security, tenant isolation,
+booking reliability, and maintainability over flashy UI. Build a real,
+testable application with clean architecture. Do not leave critical
+actions as non-functional buttons. Do not use hard-coded fake
+availability or fake payment success. Clearly identify anything
+requiring external credentials or manual verification. Start by
+presenting the architecture, database relationships, and milestone plan,
+then implement the application incrementally.
